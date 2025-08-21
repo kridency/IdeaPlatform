@@ -104,6 +104,9 @@ class TicketDto {
             LocalDateTime.of(LocalDate.parse(arrivalDate, dateFormat), LocalTime.parse(arrivalTime, timeFormat))
         );
     }
+
+    public BiPredicate<String, String> doesFit = (s1, s2) -> (getOriginName().equals(s1) || getOriginName().equals(s2)) 
+            && (getDestinationName().equals(s1) || getDestinationName().equals(s2));
 }
 
 class DataSource {
@@ -125,16 +128,17 @@ public class Main {
         var dataSource = new DataSource();
         var list = dataSource.getData();
         
-        list.stream().filter(element -> (element.getOriginName().equals("Владивосток") || element.getOriginName().equals("Тель-Авив")) 
-            && (element.getDestinationName().equals("Владивосток") || element.getDestinationName().equals("Тель-Авив")))
+        list.stream().filter(element -> element.doesFit.test("Владивосток", "Тель-Авив"))
         .collect(Collectors.groupingBy(TicketDto::getCarrier, Collectors.minBy(Comparator.comparing(TicketDto::getFlightTime)))).entrySet().stream()
         .forEach(entry -> System.out.println("Carrier: " + entry.getKey() + "\tFrom: " + entry.getValue().map(TicketDto::getOriginName).orElse("") + "\tTo: " 
             + entry.getValue().map(TicketDto::getDestinationName).orElse("") + "\tDuration: " 
             + entry.getValue().map(TicketDto::getFlightTime).map(value -> 
                 String.format("%d hours, %d minutes, %d seconds", value.toHours(), value.toMinutesPart(), value.toSecondsPart())).orElse("0")));
 
-        var average = list.stream().collect(Collectors.averagingInt(TicketDto::getPrice));
-        var sortedList = list.stream().sorted(Comparator.comparing(TicketDto::getPrice)).toList();
+        var average = list.stream().filter(element -> element.doesFit.test("Владивосток", "Тель-Авив"))
+        .collect(Collectors.averagingInt(TicketDto::getPrice));
+        var sortedList = list.stream().filter(element -> element.doesFit.test("Владивосток", "Тель-Авив"))
+        .sorted(Comparator.comparing(TicketDto::getPrice)).toList();
         var index = sortedList.size() / 2;
         
         var median = switch (sortedList.size() % 2) {
